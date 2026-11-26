@@ -161,6 +161,9 @@
     else if (/^\d+ ?C?$/.test(t)) category = 'unsorted';
     else if (t.indexOf('CORRIENTE') >= 0) category = 'corriente';
     else if (t.indexOf('FINISHER COW') >= 0 || t.indexOf('FINISHER WHITE') >= 0) category = 'finishing';
+    // Trace 11/26/26: opens that were already pregged (not "need preg") are finishers (G2/G3 WHITE O on Finisher).
+    // They keep their age + Open column too.
+    else if (as.stage === 'opens') category = 'finishing';
     else if (as.age) category = 'agestage';
     else if (as.stage === 'needpreg') category = 'needpregonly';
     else category = 'notcows';

@@ -1,0 +1,709 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <base target="_top">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Browning Agri Portal</title>
+  <style>
+    /* Layout: one column; bunk reader + answers first, then buttons, summary tables, pen list. */
+    :root { --bg: #f6f4ee; --panel: #ffffff; --fg: #1f2622; --muted: #66665e; --line: #ddd8cb; --warn: #b8741a;
+            --bad: #a83a2a; --ok: #2f6b45; --pink: #e98bb0; --chip: #fbfaf6; }
+    @media (prefers-color-scheme: dark) { :root { --bg: #171a18; --panel: #20241f; --fg: #ecebe4; --muted: #a3a298;
+            --line: #3a3f38; --warn: #e0a24a; --bad: #e07a66; --ok: #7cc293; --chip: #262a25; } }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--bg); color: var(--fg); font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+    .wrap { max-width: 1100px; margin: 0 auto; padding: 16px 16px 48px; display: flex; flex-direction: column; gap: 22px; }
+    .wrap > *, #app > * { min-width: 0; max-width: 100%; }
+    html, body { overflow-x: hidden; }
+    h1 { font: 600 26px/1.15 Georgia, "Times New Roman", serif; margin: 0; letter-spacing: -0.01em; }
+    h2 { font-size: 17px; margin: 0 0 8px; }
+    h3 { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 0 0 6px; font-weight: 600; }
+    .lede { font-size: 18px; margin: 4px 0 0; max-width: 62ch; }
+    .lede b { font-variant-numeric: tabular-nums; }
+    .meta { color: var(--muted); font-size: 13px; display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; }
+    .warn { color: var(--fg); border-left: 3px solid var(--bad); background: var(--panel); padding: 8px 12px; border-radius: 6px; }
+    .card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px; min-width: 0; }
+    .card.flag { border-left: 4px solid var(--warn); }
+    .tabs { display: flex; flex-wrap: wrap; gap: 2px; border-bottom: 1px solid var(--line); }
+    .tab { font: inherit; font-weight: 600; background: none; border: 0; border-bottom: 2px solid transparent; margin-bottom: -1px; padding: 8px 12px; color: var(--muted); cursor: pointer; }
+    .tab[aria-selected="true"] { color: var(--fg); border-bottom-color: var(--fg); }
+    .rows { display: flex; flex-direction: column; gap: 12px; }
+    .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+    .chip { font: inherit; display: inline-flex; gap: 6px; align-items: baseline; padding: 6px 12px; border-radius: 999px; border: 1px solid var(--line); background: var(--chip); color: var(--fg); cursor: pointer; }
+    .chip:hover { border-color: var(--muted); }
+    .chip[aria-pressed="true"] { background: var(--fg); color: var(--bg); border-color: var(--fg); }
+    .chip.w { border-color: var(--warn); }
+    .chip .n { font-weight: 700; font-variant-numeric: tabular-nums; }
+    .dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; border: 1px solid var(--muted); align-self: center; }
+    .dot.pink { background: var(--pink); border-color: #c76a90; } .dot.white { background: #fff; } .dot.mixed { background: linear-gradient(90deg, var(--pink) 50%, #fff 50%); }
+    .two { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 16px; }
+    .scroll { overflow-x: auto; }
+    table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
+    th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+    thead th { font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); white-space: nowrap; }
+    .num { text-align: right; }
+    td.pen { font-weight: 700; white-space: nowrap; }
+    tr.chk td.pen { box-shadow: inset 3px 0 0 var(--warn); }
+    td.notes { color: var(--muted); min-width: 16ch; } tr.chk td.notes { color: var(--fg); }
+    .cell { font: inherit; color: inherit; background: none; border: 0; padding: 2px 4px; border-radius: 4px; cursor: pointer; text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 3px; }
+    .cell[aria-pressed="true"] { background: var(--fg); color: var(--bg); text-decoration: none; }
+    .muted { color: var(--muted); } .small { font-size: 13px; }
+    .ask { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--line); }
+    .ask:last-child { border-bottom: 0; }
+    input, select { font: inherit; padding: 7px 9px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); color: var(--fg); min-width: 0; }
+    .btn { font: inherit; padding: 7px 14px; border-radius: 6px; border: 1px solid var(--fg); background: var(--fg); color: var(--bg); cursor: pointer; }
+    .btn.ghost { background: none; color: var(--fg); border-color: var(--line); }
+    button:focus-visible, input:focus-visible { outline: 2px solid var(--fg); outline-offset: 2px; }
+    .ship li { margin: 0 0 6px; } .ship { margin: 0; padding-left: 18px; }
+    .shipbox > summary { list-style: none; width: fit-content; }
+    .shipbox > summary::-webkit-details-marker { display: none; }
+    .shipbox > summary::after { content: '▸'; margin-left: 4px; }
+    .shipbox[open] > summary::after { content: '▾'; }
+    .shipbox[open] > summary { background: var(--fg); color: var(--bg); border-color: var(--fg); }
+    .shipbox > .card { margin-top: 8px; }
+    #shiplist { list-style: none; padding-left: 0; }
+    #shiplist > li.shipment { padding: 8px 0; border-bottom: 1px solid var(--line); }
+    #shiplist > li.shipment:last-child { border-bottom: 0; }
+    #shiplist > li.shipment .ship { margin-top: 4px; color: var(--fg); }
+    dl.key { display: grid; grid-template-columns: max-content 1fr; gap: 4px 14px; margin: 8px 0 0; } dl.key dt { font-weight: 700; } dl.key dd { margin: 0; }
+  </style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Browning Agri Portal</h1>
+    <p class="lede" id="lede"></p>
+    <div class="meta"><span id="asof">Loading…</span> <button class="btn ghost small" id="reload" type="button" hidden>Refresh</button></div>
+    <p class="warn" id="stale" hidden></p>
+  </header>
+
+  <section class="card" id="login">
+    <h2>Enter the code</h2>
+    <p class="muted small">Ask Trace for the code. This phone remembers it.</p>
+    <p><input id="code" type="password" inputmode="numeric" autocomplete="off" aria-label="Code"> <button class="btn" id="go" type="button">Open</button></p>
+    <p id="loginmsg" class="muted small"></p>
+  </section>
+
+  <div id="app" style="display:none">
+    <details class="shipbox" id="bunk"><summary class="chip w" id="bunktitle">Bunk reader: feed calls to check</summary><div class="card flag" id="bunklist"></div></details>
+    <section class="card flag" id="answers" hidden><h2>Needs your answer</h2><div id="asklist"></div></section>
+    <details class="shipbox" id="toship" hidden><summary class="chip w" id="shipsum">Cattle to ship</summary><div class="card"><ul class="ship" id="shiplist"></ul></div></details>
+
+    <div class="tabs" role="tablist" aria-label="Which yard" id="tabs"></div>
+
+    <section id="buttons"><h2>Show me</h2><div class="rows" id="chiprows"></div>
+      <p class="muted small">Cow buttons count beef cows; Corriente cows only count under Corriente. Beef on dairy, finishers, growers, hospital and bull pens count every head. Check buttons count pens.</p></section>
+
+    <div class="two">
+      <section class="card"><h2>Cows by age and stage</h2><p class="muted small">Tap a number to list those pens.</p><div class="scroll"><table id="grid"></table></div></section>
+      <section class="card"><h2>Cows by ration</h2><p class="muted small">Beef cows, first drop. Tap a ration to list those pens.</p><div class="scroll"><table id="rations"></table></div></section>
+    </div>
+
+    <section id="pens">
+      <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:baseline"><h2 id="listname"></h2><button class="btn ghost small" id="showall" type="button" hidden>Show all pens</button></div>
+      <p class="muted" id="listtotals"></p>
+      <div class="scroll"><table id="penlist"></table></div>
+    </section>
+
+    <details class="card"><summary><b>What the labels mean</b></summary>
+      <dl class="key"><dt>PINK</dt><dd>Short solid mouth, younger</dd><dt>WHITE</dt><dd>Broke mouth</dd><dt>F / W / SP</dt><dd>Fall / winter / spring calving</dd><dt>O</dt><dd>Open</dd><dt>BOD</dt><dd>Beef on dairy</dd><dt>576, 584 C…</dt><dd>New cows, not pregged or sorted (Performance Beef group IDs)</dd></dl>
+    </details>
+  </div>
+</div>
+
+<script>window.PORTAL_API = "https://script.google.com/macros/s/AKfycbyX2y55dokD_taCmjqmZdv7EXCB7jV8OpwT4KV_Ksv469FiGATR36rHJ7WS4rZk2W2S/exec";</script>
+<script>
+// Cow portal rules: what each pen label means, which buttons a pen belongs to, what to check, what to ask.
+// Plain browser JS (no imports). Sets window.cowRules. Inlined into the Google web app page; tested in Node.
+// Label rules are Trace's (11/19/26); see docs/wiki/data/cow-pen-labels.md.
+(function (root) {
+  'use strict';
+
+  var FEED_TOLERANCE = 0.25; // a feed call more than 25% off similar pens gets flagged
+  var FEED_MIN_HEAD = 10;
+  var NO_FEED_RATIONS = ['SELF FEEDERS', 'Default/No Rations'];
+  var FEED_SKIP = ['hospital', 'holding', 'joined', 'shipped', 'empty'];
+  var NEVER_ASK = ['hospital', 'holding', 'joined'];
+  var SHIP_LEAD_DAYS = 14;
+  var FIRST_SLOT = 6; // hourly pulls 6 AM ...
+  var LAST_SLOT = 21; // ... to 9 PM
+  var GRACE_MIN = 30;
+
+  /** @param {string} s */
+  function norm(s) { return String(s == null ? '' : s).trim().replace(/\s+/g, ' ').toUpperCase(); }
+  function words(t) { return t.split(' '); }
+
+  function ageStage(t) {
+    var age = t.indexOf('PINK') >= 0 ? 'pink' : t.indexOf('WHITE') >= 0 ? 'white' : t.indexOf('MIXED') >= 0 ? 'mixed' : '';
+    if (!age && t.indexOf('NEED PREG') < 0) return { age: '', stage: '' };
+    var stage = '';
+    if (t.indexOf('NEED PREG') >= 0) stage = 'needpreg';
+    else if (t.indexOf('AGE AND STAGE') >= 0 || t.indexOf('MIXED STAGE') >= 0) stage = 'mixedstage';
+    else if (/\bO\b|OPEN/.test(t)) stage = 'opens';
+    else if (/ F$/.test(t)) stage = 'fall';
+    else if (/ W$/.test(t)) stage = 'winter';
+    else if (/ SP$/.test(t)) stage = 'spring';
+    return { age: age, stage: stage };
+  }
+
+  /** What a pen label means. */
+  function classify(type) {
+    var t = norm(type);
+    var as = ageStage(t);
+    var category;
+    if (!t) category = 'nolabel';
+    else if (t === 'EMPTY') category = 'empty';
+    else if (t.indexOf('UNTIL INVENTORY') >= 0) category = 'holding';
+    else if (t.indexOf('RUNS WITH ') === 0) category = 'joined';
+    else if (/HOSPITAL|CHRONIC|CRONIC|SICK/.test(t)) category = 'hospital';
+    else if (t === 'BULLS') category = 'bulls';
+    else if (/^\d+ ?C?$/.test(t)) category = 'unsorted';
+    else if (t.indexOf('CORRIENTE') >= 0) category = 'corriente';
+    else if (t.indexOf('FINISHER COW') >= 0 || t.indexOf('FINISHER WHITE') >= 0) category = 'finishing';
+    else if (as.age) category = 'agestage';
+    else if (as.stage === 'needpreg') category = 'needpregonly';
+    else category = 'notcows';
+    var listOrder = 0;
+    if (category === 'unsorted') listOrder = parseInt(t, 10);
+    else if (as.stage === 'needpreg') listOrder = { pink: 1, white: 2, mixed: 3 }[as.age] || 4;
+    var inCow = category === 'agestage' || category === 'needpregonly' || category === 'finishing';
+    return { category: category, age: inCow ? as.age : '', stage: inCow ? as.stage : '', listOrder: listOrder };
+  }
+
+  /** "lot=head; lot=head" -> [[lot, head], ...] */
+  function parseGroups(text) {
+    return String(text || '').split('; ').map(function (part) {
+      var i = part.lastIndexOf('=');
+      return i > 0 ? [part.slice(0, i), Number(part.slice(i + 1)) || 0] : null;
+    }).filter(Boolean);
+  }
+  function groupsText(pairs) { return pairs.map(function (p) { return p[0] + '=' + p[1]; }).join('; '); }
+  function groupsDisplay(text) { return parseGroups(text).map(function (p) { return p[0] + ' ' + p[1]; }).join(' · '); }
+  function groupsKey(text) { return parseGroups(text).map(function (p) { return p[0] + '=' + p[1]; }).sort().join('; '); }
+  function sumHead(text) { return parseGroups(text).reduce(function (a, p) { return a + p[1]; }, 0); }
+  function slug(s) { return String(s).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''); }
+  function num(x) { return Number(x) || 0; }
+
+  /** The "Pens to check" notes for one pen. */
+  function checks(p, lab) {
+    var type = norm(lab && lab.type);
+    var c = classify(type).category;
+    var head = num(p.head), cows = num(p.cows), bulls = num(p.bulls);
+    var out = [];
+    if (p.yard === 'shipped') return out;
+    if (c === 'empty' && head) out.push('Your list says EMPTY; Perf Beef shows ' + head + ' head.');
+    if (type && head === 0 && !p.groups && ['empty', 'hospital', 'joined', 'holding'].indexOf(c) < 0) out.push('On your list, but Perf Beef has no cattle here.');
+    if (/^[A-H]\d+$/.test(p.pen) && !type && head) out.push('In Perf Beef, but not on your pen list.');
+    if (c === 'bulls' && cows && !bulls) out.push('Your list says BULLS; Perf Beef shows ' + cows + ' cows and no bulls.');
+    if (c === 'corriente' && head && !cows) out.push('Labeled Corriente, but Perf Beef shows no cows here.');
+    if (['agestage', 'finishing', 'unsorted', 'needpregonly'].indexOf(c) >= 0 && head && !cows) out.push('Labeled as cows, but Perf Beef shows no cow group here.');
+    if (c === 'notcows' && cows) out.push('Labeled ' + type + ', but Perf Beef shows ' + cows + ' cows here.');
+    if (c === 'finishing' && head && String(p.ration || '').indexOf('Finisher') < 0) out.push('Labeled finishing, but Perf Beef ration is ' + p.ration + '.');
+    if (num(p.groups_not_read)) out.push('Head count is short: Perf Beef lists ' + num(p.groups_not_read) + ' more groups here that this pull did not read.');
+    return out;
+  }
+
+  /** One pen joined with its label: what the page shows and which buttons it belongs to. */
+  function penView(p, lab) {
+    var type = norm(lab && lab.type);
+    if (p.yard === 'shipped' && !type) type = 'SHIPPED - PRICE PENDING';
+    var k = classify(type);
+    var category = p.yard === 'shipped' ? 'shipped' : k.category;
+    var cows = num(p.cows), corriente = 0;
+    if (category === 'corriente') { corriente = cows; cows = 0; }
+    if (category === 'shipped') cows = 0;
+    var b = ['all', p.yard];
+    if (p.yard === 'main' || p.yard === 'south') b.push('yards');
+    if (category === 'agestage' || (category === 'finishing' && k.age)) {
+      b.push(k.age);
+      if (k.stage) b.push(k.stage, k.age + '-' + k.stage);
+      b.push('agestage', 'grid');
+    }
+    if (['finishing', 'unsorted', 'bulls', 'hospital', 'notcows', 'nolabel', 'empty', 'corriente', 'shipped'].indexOf(category) >= 0) b.push(category);
+    if (category === 'unsorted' || category === 'needpregonly') b.push('needpreg', 'noage-needpreg', 'grid');
+    if (cows && p.ration) b.push('ration-' + slug(p.ration));
+    if (p.pen === 'MIA' || String(p.pen).indexOf('TEMP FOR MOVES') === 0) b.push('figureout');
+    // Trace 11/19: empty pens available for new cattle (not hospital, "runs with", TEMP or shipped)
+    else if (!num(p.head) && ['hospital', 'joined', 'holding', 'shipped'].indexOf(category) < 0) b.push('open');
+    var w = words(type);
+    if (w.indexOf('BOD') >= 0 || type.indexOf('BEEF ON DAIRY') >= 0) {
+      b.push('bod');
+      if (w.indexOf('BLK') >= 0 || w.indexOf('BLACK') >= 0) b.push('bod-black');
+      if (w.indexOf('CHAR') >= 0 || w.indexOf('CHARLAIS') >= 0) b.push('bod-char');
+    } else if (type.indexOf('FINISHER') >= 0 && category === 'notcows') {
+      b.push('fin', w.indexOf('HOL') >= 0 ? 'fin-hol' : w.indexOf('MEX') >= 0 ? 'fin-mex' : 'fin-other');
+    } else if (type.indexOf('GROWERS') >= 0) {
+      b.push('grow', w.indexOf('SORT') >= 0 ? 'grow-sort' : 'grow-reg');
+    }
+    var notes = checks(p, lab);
+    if (notes.length) b.push('check');
+    if (category === 'joined') notes = notes.concat(['Runs together with ' + type.slice(10) + '; its cattle are counted there.']);
+    var seen = {};
+    return {
+      pen: p.pen, yard: p.yard, type: type || 'No label yet', category: category,
+      groups: groupsDisplay(p.groups), head: num(p.head), cows: cows, corriente: corriente, bulls: num(p.bulls),
+      ration: p.ration || '', fed_per_head: num(p.fed_per_head), bunk: p.bunk || '', bunk_at: p.bunk_at || '',
+      buttons: b.filter(function (x) { if (!x || seen[x]) return false; seen[x] = true; return true; }).join(' '),
+      notes: notes.join(' '), listOrder: k.listOrder,
+    };
+  }
+
+  /** Should Trace be asked about this pen? (filled, emptied, or cattle wholly replaced since last answered) */
+  function isChurnPen(p) {
+    var pen = norm(p.pen);
+    return p.yard === 'shipped' || pen === 'MIA' || pen.indexOf('TEMP FOR MOVES') === 0 || /HOSPITAL|CHRONIC|CRONIC/.test(pen);
+  }
+  function needsAnswer(p, lab) {
+    var c = classify(lab && lab.type).category;
+    if (NEVER_ASK.indexOf(c) >= 0 || isChurnPen(p)) return null;
+    var was = parseGroups(lab && lab.groups_when_answered), now = parseGroups(p.groups);
+    var wasHead = sumHead(lab && lab.groups_when_answered), nowHead = p.head != null ? num(p.head) : sumHead(p.groups);
+    var wasStr = groupsDisplay(lab && lab.groups_when_answered) || 'empty', nowStr = groupsDisplay(p.groups) || 'empty';
+    if (!wasHead && nowHead) return { reason: 'filled', was: wasStr, now: nowStr };
+    if (wasHead && !nowHead) return c === 'empty' ? null : { reason: 'emptied', was: wasStr, now: nowStr };
+    if (wasHead && nowHead) {
+      var notBulls = function (g) { return !/^bulls$/i.test(g[0]); };
+      var wasC = was.filter(notBulls), nowC = now.filter(notBulls);
+      if (!wasC.length || !nowC.length) { wasC = was; nowC = now; } // an all-bulls pen compares bulls
+      var lots = {};
+      wasC.forEach(function (g) { lots[g[0]] = true; });
+      if (!nowC.some(function (g) { return lots[g[0]]; })) return { reason: 'replaced', was: wasStr, now: nowStr };
+    }
+    return null;
+  }
+
+  /** A label to offer when asking: EMPTY for an emptied pen, or the label of the pen whose whole bunch moved here. */
+  function suggestLabel(p, allPens, labelsByPen) {
+    var ask = needsAnswer(p, labelsByPen[p.pen]);
+    if (!ask) return null;
+    if (ask.reason === 'emptied') return 'EMPTY';
+    var key = groupsKey(p.groups);
+    for (var i = 0; i < allPens.length; i++) {
+      var q = allPens[i], lab = labelsByPen[q.pen];
+      var kind = lab ? classify(lab.type).category : '';
+      if (q.pen !== p.pen && lab && norm(lab.type) && ['empty', 'hospital', 'joined', 'holding'].indexOf(kind) < 0 &&
+          groupsKey(lab.groups_when_answered) === key) return norm(lab.type);
+    }
+    return null;
+  }
+
+  /** Feed calls more than 25% off pens with the same label on the same ration (else same kind on that ration). */
+  function feedChecks(views) {
+    function median(xs) { var s = xs.slice().sort(function (a, b) { return a - b; }), m = Math.floor(s.length / 2); return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; }
+    function kind(v) { return (num(v.cows) + num(v.corriente)) * 2 >= Math.max(num(v.head), 1) ? 'cows' : 'cattle'; }
+    function labelKey(v) { return norm(v.type).replace(/S$/, ''); }
+    var pool = views.filter(function (v) {
+      if (num(v.head) < FEED_MIN_HEAD || FEED_SKIP.indexOf(v.category) >= 0 || !v.ration) return false;
+      if (v.pen === 'MIA' || String(v.pen).indexOf('TEMP FOR MOVES') === 0) return false;
+      return !NO_FEED_RATIONS.some(function (r) { return String(v.ration).indexOf(r) >= 0; });
+    });
+    var byLabel = {}, byKind = {};
+    pool.forEach(function (v) {
+      (byLabel[v.ration + '|' + labelKey(v)] = byLabel[v.ration + '|' + labelKey(v)] || []).push(v);
+      (byKind[v.ration + '|' + kind(v)] = byKind[v.ration + '|' + kind(v)] || []).push(v);
+    });
+    function typical(members) { var f = members.map(function (m) { return num(m.fed_per_head); }).filter(function (x) { return x > 0; }); return f.length >= 4 ? median(f) : null; }
+    var out = new Map();
+    pool.forEach(function (v) {
+      var t = typical(byLabel[v.ration + '|' + labelKey(v)]), who = v.type + ' pens';
+      if (t == null) { t = typical(byKind[v.ration + '|' + kind(v)]); who = 'other ' + kind(v); }
+      if (t == null) return;
+      var fed = num(v.fed_per_head);
+      if (fed <= 0) out.set(v.pen, 'Feed call: nothing called on ' + v.ration + ' for ' + num(v.head) + ' head.');
+      else if (Math.abs(fed - t) / t > FEED_TOLERANCE) out.set(v.pen, 'Feed call looks ' + (fed > t ? 'high' : 'low') + ': ' + fed.toFixed(1) + ' lb/hd as fed vs about ' + t.toFixed(1) + ' for ' + who + ' on ' + v.ration + '.');
+    });
+    return out;
+  }
+
+  var MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  function parts(iso) {
+    var s = String(iso || '').trim(), m = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(s);
+    if (m) return { y: +m[1], m: +m[2], d: +m[3] };
+    m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(s); // typed in the sheet as 12/16/2026
+    return m ? { y: +m[3], m: +m[1], d: +m[2] } : null;
+  }
+  function isoOf(v) { var p = parts(v); return p ? p.y + '-' + (p.m < 10 ? '0' : '') + p.m + '-' + (p.d < 10 ? '0' : '') + p.d : ''; }
+  /** "2026-12-03" -> "Dec 3, 2026" (Trace: month, day, year). */
+  function dateText(iso) { var p = parts(iso); return p ? MONTHS[p.m - 1] + ' ' + p.d + ', ' + p.y : String(iso || ''); }
+
+  /** First ship day: ship_on (or the old ship_by column), else two weeks before the sale. */
+  function shipStart(row) {
+    var on = row.ship_on || row.ship_by;
+    if (on) return isoOf(on) || String(on);
+    var d = new Date(isoOf(row.sale_date) + 'T00:00:00Z');
+    if (isNaN(d)) return '';
+    return new Date(d.getTime() - SHIP_LEAD_DAYS * 86400000).toISOString().slice(0, 10);
+  }
+  var shipBy = shipStart; // older name, kept for callers
+
+  /** "Ships Nov 30, 2026" for a day; "Ships Dec 1 – Dec 7, 2026" for a window (ship_until). */
+  function shipText(row) {
+    var from = shipStart(row), until = row.ship_until ? (isoOf(row.ship_until) || String(row.ship_until)) : '';
+    if (!from) return '';
+    if (!until || until === from) return 'Ships ' + dateText(from);
+    var a = parts(from), b = parts(until);
+    if (a && b && a.y === b.y) return 'Ships ' + MONTHS[a.m - 1] + ' ' + a.d + ' – ' + MONTHS[b.m - 1] + ' ' + b.d + ', ' + b.y;
+    return 'Ships ' + dateText(from) + ' – ' + dateText(until);
+  }
+  /** TO SHIP rows -> shipments (Trace 11/19): rows with the same "shipment" name are one shipment with a
+   *  breakdown (Clovis = White W + Pink W); a row with no name is its own shipment. Sorted by ship date. */
+  function groupShipments(rows) {
+    var out = [], byName = {};
+    rows.forEach(function (r, i) {
+      var name = String(r.shipment || '').trim();
+      var key = name ? 'n:' + name.toUpperCase() : 'r:' + i;
+      var s = byName[key];
+      if (!s) { s = byName[key] = { name: name, to: r.to || '', loads: 0, rows: [], start: shipStart(r), row: r }; out.push(s); }
+      s.rows.push(r);
+      s.loads += Number(r.loads) || 0;
+      if (shipStart(r) && (!s.start || shipStart(r) < s.start)) s.start = shipStart(r);
+    });
+    return out.sort(function (a, b) { return String(a.start).localeCompare(String(b.start)); });
+  }
+  function totalLoads(rows) { return rows.reduce(function (a, r) { return a + (Number(r.loads) || 0); }, 0); }
+
+  /** The button that lists the pens for a TO SHIP "what" (e.g. PINK W -> pink-winter). */
+  function shipButton(what) {
+    var k = classify(what);
+    if (k.category === 'agestage' && k.age && k.stage) return k.age + '-' + k.stage;
+    return ['finishing', 'unsorted', 'bulls', 'corriente'].indexOf(k.category) >= 0 ? k.category : null;
+  }
+
+  /** A shipment picked by Performance Beef group IDs ("572, 585, 570"): head in those groups only,
+   *  and the pens that hold any of them. A group matches on its number (570 matches "570 S HR DEC CONTRACT"). */
+  function groupShipment(pensRows, groupList) {
+    var nums = String(groupList || '').split(/[,;\s]+/).filter(function (x) { return /^\d+$/.test(x); });
+    var head = 0, pens = [], byPen = {};
+    if (!nums.length) return { head: 0, pens: [], byPen: {} };
+    pensRows.forEach(function (p) {
+      var mine = parseGroups(p.groups).filter(function (g) { return nums.indexOf(String(g[0]).split(' ')[0]) >= 0; });
+      if (!mine.length) return;
+      var h = mine.reduce(function (a, g) { return a + g[1]; }, 0);
+      head += h;
+      pens.push(p.pen);
+      byPen[p.pen] = { head: h, groups: mine }; // only the shipping groups (Trace: no extra hospital head)
+    });
+    return { head: head, pens: pens, byPen: byPen };
+  }
+
+  /** Bunk reader flag for one pen's score (Performance Beef: N/A, Clean, Crumbles, 25 ... 1000+ lb left).
+   *  opts = {clean: flag Clean bunks?, lbs: flag this many pounds left or more} from the SETTINGS tab. */
+  function bunkFlag(bunk, opts) {
+    var b = String(bunk || '').trim();
+    if (!b) return null;
+    if (/^clean$/i.test(b)) return opts && opts.clean ? 'Clean bunk (slick)' : null;
+    var lbs = parseInt(b, 10);
+    if (!isNaN(lbs) && opts && opts.lbs && lbs >= opts.lbs) return b + ' lb left in the bunk';
+    return null;
+  }
+
+  /** True when two hourly pulls in a row are missing (slots 6 AM - 9 PM local). */
+  /** The bunk reader's box at the top: pens whose feed call looks off (and bunk flags, if bunks are ever scored). Trace 11/20/26. */
+  function readerFlags(views) {
+    return views.filter(function (v) { return v.feedNote || v.bunkNote; }).map(function (v) {
+      return { pen: v.pen, type: v.type, ration: v.ration, head: v.head, note: [v.feedNote, v.bunkNote].filter(Boolean).join(' ') };
+    });
+  }
+
+  /** Which list shows after a tap: tapping the button that is already open closes it (back to all pens). Trace 11/20/26. */
+  function nextButton(current, tapped) { return tapped === current ? 'all' : tapped; }
+
+  function isStale(lastGoodIso, now) {
+    var last = new Date(lastGoodIso);
+    if (isNaN(last)) return true;
+    var t = new Date(now.getTime() - GRACE_MIN * 60000);
+    var e = new Date(t.getFullYear(), t.getMonth(), t.getDate(), Math.min(t.getHours(), LAST_SLOT), 0, 0, 0);
+    if (t.getHours() < FIRST_SLOT) e = new Date(t.getFullYear(), t.getMonth(), t.getDate() - 1, LAST_SLOT, 0, 0, 0);
+    var p = e.getHours() > FIRST_SLOT
+      ? new Date(e.getTime() - 3600000)
+      : new Date(e.getFullYear(), e.getMonth(), e.getDate() - 1, LAST_SLOT, 0, 0, 0);
+    return last < p;
+  }
+
+  root.cowRules = {
+    classify: classify, parseGroups: parseGroups, groupsText: groupsText, groupsDisplay: groupsDisplay,
+    penView: penView, checks: checks, needsAnswer: needsAnswer, suggestLabel: suggestLabel,
+    feedChecks: feedChecks, shipBy: shipBy, shipStart: shipStart, shipText: shipText, dateText: dateText, shipButton: shipButton, groupShipments: groupShipments, totalLoads: totalLoads, isStale: isStale, nextButton: nextButton, readerFlags: readerFlags, bunkFlag: bunkFlag, groupShipment: groupShipment,
+  };
+})(typeof window !== 'undefined' ? window : this);
+
+</script>
+<script>
+(function () {
+  var R = window.cowRules;
+  // Inside Google the page calls the script directly; the GitHub Pages copy (window.PORTAL_API) posts to it
+  // without Google sign-in cookies, so a browser signed into two Google accounts still opens it.
+  function server(name, args, ok, fail) {
+    if (!window.PORTAL_API && window.google && google.script && google.script.run) {
+      var run = google.script.run.withSuccessHandler(ok).withFailureHandler(fail);
+      run[name].apply(run, args);
+      return;
+    }
+    var body = name === 'getData' ? { action: 'data', code: args[0] }
+      : { action: 'save', code: args[0], pen: args[1], type: args[2], groups: args[3] };
+    fetch(window.PORTAL_API, { method: 'POST', credentials: 'omit', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body) })
+      .then(function (res) { if (!res.ok) throw new Error('error ' + res.status); return res.json(); })
+      .then(ok, fail);
+  }
+  var S = { code: '', data: null, views: [], button: 'all', place: 'yards' };
+  var PLACES = [['yards', 'Both yards'], ['main', 'Main yard'], ['south', 'South yard'], ['ranches', 'Ranches'], ['all', 'Everything']];
+  var ROWS = [
+    ['To do', [['needpreg', 'Need preg', 'cows'], ['check', 'Pens to check', 'pens', 1], ['figureout', 'To figure out (MIA, TEMP)', 'head', 1], ['open', 'Empty pens (open for new cattle)', 'pens']]],
+    ['Bred cows', [['pink-fall', 'Pink F', 'cows', 0, 'pink'], ['pink-winter', 'Pink W', 'cows', 0, 'pink'], ['pink-spring', 'Pink SP', 'cows', 0, 'pink'], ['pink-mixedstage', 'Pink, mixed stage', 'cows', 0, 'pink'],
+      ['white-fall', 'White F', 'cows', 0, 'white'], ['white-winter', 'White W', 'cows', 0, 'white'], ['white-spring', 'White SP', 'cows', 0, 'white'],
+      ['mixed-fall', 'Mixed F', 'cows', 0, 'mixed'], ['mixed-winter', 'Mixed W', 'cows', 0, 'mixed'], ['mixed-spring', 'Mixed SP', 'cows', 0, 'mixed'], ['mixed-mixedstage', 'Mixed, mixed stage', 'cows', 0, 'mixed']]],
+    ['Other cows', [['mixed', 'All mixed age', 'cows', 0, 'mixed'], ['opens', 'Opens', 'cows'], ['finishing', 'Finishing cows', 'cows'], ['unsorted', 'New, not pregged or sorted', 'cows'], ['nolabel', 'No label yet', 'cows']]],
+    ['Beef on dairy', [['bod-black', 'Black BOD', 'head'], ['bod-char', 'Char BOD', 'head'], ['bod', 'All BOD', 'head']]],
+    ['Finishers (steers and heifers)', [['fin-hol', 'Holstein', 'head'], ['fin-mex', 'Mexican', 'head'], ['fin-other', 'Other finishers', 'head'], ['fin', 'All finishers', 'head']]],
+    ['Growers', [['grow-reg', 'Growers', 'head'], ['grow-sort', 'Sort growers', 'head'], ['grow', 'All growers', 'head']]],
+    ['Everything else', [['all', 'All pens', 'head'], ['corriente', 'Corriente cows', 'corriente'], ['bulls', 'Bull pens', 'head'], ['hospital', 'Hospital', 'head'], ['notcows', 'Steers and heifers', 'head'], ['shipped', 'Shipped, price pending', 'head']]],
+  ];
+  var NAMES = { all: 'All pens', needpreg: 'Need preg (pink, then white, then mixed, then 576, then 584)', check: 'Pens to check', figureout: 'To figure out: MIA and TEMP', feedcheck: 'Feed calls to check', bunkflag: 'Bunk reader flags', agestage: 'All cows with an age and stage', grid: 'All cows in the age and stage table', 'noage-needpreg': 'Need preg, no age yet', fall: 'All fall calvers', winter: 'All winter calvers', spring: 'All spring calvers' };
+  ROWS.forEach(function (r) { r[1].forEach(function (c) { if (!NAMES[c[0]]) NAMES[c[0]] = c[1]; }); });
+
+  function $(id) { return document.getElementById(id); }
+  function el(tag, attrs, kids) {
+    var e = document.createElement(tag);
+    Object.keys(attrs || {}).forEach(function (k) { if (k === 'text') e.textContent = attrs[k]; else if (k === 'cls') e.className = attrs[k]; else e.setAttribute(k, attrs[k]); });
+    (kids || []).forEach(function (k) { if (k != null) e.appendChild(typeof k === 'string' ? document.createTextNode(k) : k); });
+    return e;
+  }
+  function clear(node) { while (node.firstChild) node.removeChild(node.firstChild); return node; }
+  function fmt(n) { return Number(n || 0).toLocaleString(); }
+  function when(iso) { var d = new Date(iso); return isNaN(d) ? '—' : d.toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }); }
+  function tags(v) { return v.buttons.split(' '); }
+  function inView(v, button) { var t = tags(v); return t.indexOf(button) >= 0 && (S.place === 'all' || t.indexOf(S.place) >= 0); }
+  function total(button) {
+    var o = { pens: 0, listed: 0, cows: 0, corriente: 0, bulls: 0, head: 0 };
+    S.views.forEach(function (v) { if (!inView(v, button)) return; o.listed++; if (v.head > 0) o.pens++; o.cows += v.cows; o.corriente += v.corriente; o.bulls += v.bulls; o.head += v.head; });
+    return o;
+  }
+  // Tap a button to open its list (and jump to it); tap the same button again to close it (back to all pens, no jump).
+  function pick(button) {
+    S.button = R.nextButton(S.button, button); render();
+    if (S.button === 'all') return;
+    var p = $('pens'); if (p.scrollIntoView) p.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  function build(d) {
+    var byKey = {}; d.labels.forEach(function (l) { var k = String(l.pen).trim().toUpperCase(); if (!byKey[k]) byKey[k] = l; });
+    var labels = {}; d.pens.forEach(function (p) { var l = byKey[String(p.pen).trim().toUpperCase()]; if (l) labels[p.pen] = l; });
+    var views = d.pens.map(function (p) { return R.penView(p, labels[p.pen]); });
+    var feed = R.feedChecks(views);
+    views.forEach(function (v) {
+      var extra = [];
+      if (feed.has(v.pen)) { v.feedNote = feed.get(v.pen); extra.push(v.feedNote); v.buttons += ' feedcheck'; }
+      var bf = R.bunkFlag(v.bunk, d.bunk);
+      if (bf) { v.bunkNote = bf; v.buttons += ' bunkflag'; }
+      if (extra.length) v.notes = (v.notes ? v.notes + ' ' : '') + extra.join(' ');
+    });
+    S.views = views;
+    S.asks = d.pens.map(function (p) { var a = R.needsAnswer(p, labels[p.pen]); return a ? { pen: p.pen, groups: p.groups, ask: a, suggestion: R.suggestLabel(p, d.pens, labels), type: (labels[p.pen] || {}).type || '' } : null; }).filter(Boolean);
+    var known = {}; d.labels.forEach(function (l) { if (l.type) known[String(l.type).toUpperCase()] = 1; });
+    S.types = Object.keys(known).sort();
+    // Shipments picked by group IDs (TO SHIP "groups" column): tag the pens that hold those groups.
+    S.shipGroups = {}; S.shipByKey = {};
+    d.ship.forEach(function (s, i) {
+      if (!s.groups) return;
+      var g = R.groupShipment(d.pens, s.groups), key = 'ship' + i;
+      S.shipGroups[i] = { key: key, head: g.head, byPen: g.byPen };
+      S.shipByKey[key] = S.shipGroups[i];
+      NAMES[key] = s.what + ' to ' + (s.to || '?') + ' (groups ' + s.groups + ')';
+      views.forEach(function (v) { if (g.pens.indexOf(v.pen) >= 0) v.buttons += ' ' + key; });
+    });
+  }
+
+  function renderHeader(d) {
+    var all = total('all'), np = total('needpreg');
+    clear($('lede')).append(el('b', { text: fmt(all.cows) }), ' beef cows on hand in ', el('b', { text: fmt(all.pens) }), ' pens, plus ', el('b', { text: fmt(all.corriente) }), ' Corriente cows and ', el('b', { text: fmt(all.bulls) }), ' bulls. ', el('b', { text: fmt(np.cows) }), ' cows are waiting to be pregged.');
+    var st = {}; d.status.forEach(function (r) { st[r.key] = r.value; });
+    $('asof').textContent = 'Performance Beef as of ' + when(st.last_good_snapshot);
+    $('reload').hidden = false;
+    var stale = R.isStale(st.last_good_snapshot, new Date());
+    var failed = st.result === 'FAILED';
+    $('stale').hidden = !(stale || failed);
+    $('stale').textContent = failed && st.reason ? st.reason : 'No new numbers from Performance Beef since ' + when(st.last_good_snapshot) + '. The office computer may be off or asleep, or a login may need renewing: tell Claude.';
+  }
+
+  function renderBunk() {
+    // Trace 11/20/26: the bunk reader's own box at the top = feed calls that look off (the yard doesn't score bunks;
+    // a bunk flag would join this list if scores ever show up). Follows the yard tab like the rest of the page.
+    var flagged = R.readerFlags(S.views.filter(function (v) { return S.place === 'all' || tags(v).indexOf(S.place) >= 0; }));
+    var box = clear($('bunklist'));
+    clear($('bunktitle')).append('Bunk reader: ', el('span', { cls: 'n', text: fmt(flagged.length) + (flagged.length === 1 ? ' feed call' : ' feed calls') }), ' to check');
+    box.append(el('p', { cls: 'muted small', text: 'Pens fed more than 25% off other pens of the same type on the same ration, or with nothing called. Hospital, empty and small pens (under 10 head) are skipped.' }));
+    if (!flagged.length) { box.append(el('p', { text: 'No feed calls look off right now.' })); return; }
+    // One pen per line, its note underneath: reads on a phone without sideways scrolling.
+    var ul = el('ul', { cls: 'ship' });
+    flagged.forEach(function (f) {
+      ul.append(el('li', {}, [el('b', { text: f.pen }), ' · ' + f.type + ' · ' + f.ration + ' · ' + fmt(f.head) + ' hd', el('br'), el('span', { cls: 'muted', text: f.note })]));
+    });
+    box.append(ul);
+  }
+
+  function renderAnswers() {
+    var list = clear($('asklist'));
+    $('answers').hidden = !S.asks.length;
+    var dl = el('datalist', { id: 'types' }); S.types.forEach(function (t) { dl.append(el('option', { value: t })); }); list.append(dl);
+    S.asks.forEach(function (a) {
+      var why = { filled: 'filled up', emptied: 'emptied', replaced: 'got a different bunch' }[a.ask.reason];
+      var row = el('div', { cls: 'ask' }, [el('b', { text: a.pen }), el('span', { text: why + ': now ' + a.ask.now + ' (was ' + a.ask.was + '). Label: ' + (a.type || 'none') })]);
+      if (S.data.level === 'edit') {
+        var inp = el('input', { list: 'types', 'aria-label': 'New label for ' + a.pen, value: a.suggestion || a.type || '' });
+        var msg = el('span', { cls: 'muted small' });
+        var btn = el('button', { cls: 'btn', type: 'button', text: 'Save' });
+        btn.addEventListener('click', function () {
+          var type = inp.value.trim().toUpperCase(); if (!type) { msg.textContent = 'Type a label first.'; return; }
+          btn.disabled = true; msg.textContent = 'Saving…';
+          server('saveLabel', [S.code, a.pen, type, a.groups],
+            function (r) { msg.textContent = r.msg; btn.disabled = false; if (r.ok) load(S.code, true); },
+            function (e) { msg.textContent = 'Not saved: ' + (e && e.message ? e.message : e); btn.disabled = false; });
+        });
+        row.append(inp, btn, msg);
+      } else { row.append(el('span', { cls: 'muted small', text: a.suggestion ? 'Suggested: ' + a.suggestion : '' })); }
+      list.append(row);
+    });
+  }
+
+  function renderShip(d) {
+    var ul = clear($('shiplist'));
+    $('toship').hidden = !d.ship.length;
+    var ships = R.groupShipments(d.ship);
+    var next = ships.filter(function (s) { return s.start; })[0];
+    clear($('shipsum')).append('Cattle to ship: ', el('span', { cls: 'n', text: ships.length + (ships.length === 1 ? ' shipment' : ' shipments') }),
+      ' · ', el('span', { cls: 'n', text: fmt(R.totalLoads(d.ship)) + ' loads' }),
+      next ? ' · next: ' + R.dateText(next.start) + ' to ' + (next.to || '?') : '');
+    ships.forEach(function (sh) {
+      var first = sh.row;
+      var head = el('div', {}, [el('b', { text: fmt(sh.loads) + ' loads to ' + (sh.to || '?') }), ' · ', el('b', { text: R.shipText(first) || 'ship date ?' }),
+        first.sale_date ? ' · auction ' + R.dateText(first.sale_date) : '']);
+      var parts = el('ul', { cls: 'ship' });
+      sh.rows.forEach(function (s) {
+        var grp = S.shipGroups[d.ship.indexOf(s)];
+        var key = grp ? grp.key : R.shipButton(s.what);
+        var li = el('li', {}, [(s.loads ? s.loads + ' loads of ' : '') + s.what, s.groups ? ' · groups ' + s.groups : '', s.note ? ' · ' + s.note : '']);
+        if (key) { var c = el('button', { cls: 'chip', type: 'button' }, ['See pens ', el('span', { cls: 'n', text: fmt(grp ? grp.head : total(key).cows) })]); c.addEventListener('click', function () { pick(key); }); li.append(' ', c); }
+        parts.append(li);
+      });
+      ul.append(el('li', { cls: 'shipment' }, [head, parts]));
+    });
+  }
+
+  function renderTabs() {
+    var tabs = clear($('tabs'));
+    PLACES.forEach(function (p) { var b = el('button', { cls: 'tab', type: 'button', role: 'tab', 'aria-selected': String(S.place === p[0]), text: p[1] }); b.addEventListener('click', function () { S.place = p[0]; render(); }); tabs.append(b); });
+  }
+
+  function renderChips() {
+    var rows = clear($('chiprows'));
+    ROWS.forEach(function (r) {
+      var chips = el('div', { cls: 'chips' });
+      r[1].forEach(function (c) {
+        var tot = total(c[0]);
+        var n = c[2] === 'pens' ? tot.listed : tot[c[2]];
+        var kids = []; if (c[4]) kids.push(el('span', { cls: 'dot ' + c[4] }));
+        kids.push(c[1] + ' ', el('span', { cls: 'n', text: fmt(n) }));
+        var b = el('button', { cls: 'chip' + (c[3] ? ' w' : ''), type: 'button', 'aria-pressed': String(S.button === c[0]) }, kids);
+        b.addEventListener('click', function () { pick(c[0]); });
+        chips.append(b);
+      });
+      rows.append(el('div', {}, [el('h3', { text: r[0] }), chips]));
+    });
+  }
+
+  function cellBtn(key, field) {
+    var b = el('button', { cls: 'cell', type: 'button', 'aria-pressed': String(S.button === key), text: fmt(total(key)[field || 'cows']) });
+    b.addEventListener('click', function () { pick(key); });
+    return el('td', { cls: 'num' }, [b]);
+  }
+  function renderGrid() {
+    var g = clear($('grid'));
+    var stages = [['fall', 'Fall'], ['winter', 'Winter'], ['spring', 'Spring'], ['opens', 'Open'], ['needpreg', 'Need preg']];
+    g.append(el('thead', {}, [el('tr', {}, [el('th', {})].concat(stages.map(function (s) { return el('th', { cls: 'num', text: s[1] }); })).concat([el('th', { cls: 'num', text: 'Total' })]))]));
+    var tb = el('tbody');
+    [['pink', 'Pink', 'short solid, younger'], ['white', 'White', 'broke mouth'], ['mixed', 'Mixed', 'pink and white together']].forEach(function (a) {
+      tb.append(el('tr', {}, [el('th', {}, [el('span', { cls: 'dot ' + a[0] }), ' ' + a[1], el('div', { cls: 'muted small', text: a[2] })])].concat(stages.map(function (s) { return cellBtn(a[0] + '-' + s[0]); })).concat([cellBtn(a[0])])));
+    });
+    tb.append(el('tr', {}, [el('th', {}, ['No age yet', el('div', { cls: 'muted small', text: '576, 584 or NEED PREG only' })]), el('td', { cls: 'num muted', text: '–' }), el('td', { cls: 'num muted', text: '–' }), el('td', { cls: 'num muted', text: '–' }), el('td', { cls: 'num muted', text: '–' }), cellBtn('noage-needpreg'), cellBtn('noage-needpreg')]));
+    tb.append(el('tr', {}, [el('th', { text: 'Total' })].concat(stages.map(function (s) { return cellBtn(s[0]); })).concat([cellBtn('grid')])));
+    g.append(tb);
+  }
+
+  function renderRations() {
+    var t = clear($('rations')), by = {};
+    S.views.forEach(function (v) { if (!v.cows || !(S.place === 'all' || tags(v).indexOf(S.place) >= 0)) return; var k = v.ration || 'No ration'; var o = by[k] = by[k] || { ration: k, key: tags(v).filter(function (x) { return x.indexOf('ration-') === 0; })[0], pens: 0, cows: 0, bulls: 0 }; o.pens++; o.cows += v.cows; o.bulls += v.bulls; });
+    t.append(el('thead', {}, [el('tr', {}, [el('th', { text: 'Ration' }), el('th', { cls: 'num', text: 'Pens' }), el('th', { cls: 'num', text: 'Cows' }), el('th', { cls: 'num', text: 'Bulls with them' })])]));
+    var tb = el('tbody');
+    Object.keys(by).map(function (k) { return by[k]; }).sort(function (a, b) { return b.cows - a.cows; }).forEach(function (o) {
+      var b = el('button', { cls: 'cell', type: 'button', 'aria-pressed': String(S.button === o.key), text: o.ration }); b.addEventListener('click', function () { pick(o.key); });
+      NAMES[o.key] = 'On ' + o.ration;
+      tb.append(el('tr', {}, [el('td', {}, [b]), el('td', { cls: 'num', text: fmt(o.pens) }), el('td', { cls: 'num', text: fmt(o.cows) }), el('td', { cls: 'num', text: fmt(o.bulls) })]));
+    });
+    t.append(tb);
+  }
+
+  function renderList() {
+    var place = PLACES.filter(function (p) { return p[0] === S.place; })[0][1];
+    $('listname').textContent = (NAMES[S.button] || S.button) + ' · ' + place;
+    $('showall').hidden = S.button === 'all';
+    var tot = total(S.button);
+    var rows = S.views.filter(function (v) { return inView(v, S.button); });
+    // A shipment picked by group IDs shows only those groups' head in each pen (Trace: no extra hospital head).
+    var ship = S.shipByKey && S.shipByKey[S.button];
+    if (ship) {
+      var shipHead = rows.reduce(function (a, v) { return a + ((ship.byPen[v.pen] || {}).head || 0); }, 0);
+      $('listtotals').textContent = fmt(rows.length) + ' pens · ' + fmt(shipHead) + ' head of the shipping groups (only those groups are counted)';
+    } else {
+      $('listtotals').textContent = fmt(tot.pens) + ' pens with cattle · ' + fmt(tot.cows) + ' beef cows · ' + fmt(tot.corriente) + ' Corriente · ' + fmt(tot.bulls) + ' bulls · ' + fmt(tot.head) + ' head in all';
+    }
+    if (S.button === 'needpreg' || S.button === 'noage-needpreg') rows = rows.map(function (v, i) { return [v, i]; }).sort(function (a, b) { return (a[0].listOrder - b[0].listOrder) || (a[1] - b[1]); }).map(function (x) { return x[0]; });
+    var t = clear($('penlist'));
+    t.append(el('thead', {}, [el('tr', {}, ['Pen', 'Type', 'Group ID and head', 'Head', 'Ration', 'Bunk', 'Check / notes'].map(function (h, i) { return el('th', { cls: i === 3 ? 'num' : '', text: h }); }))]));
+    var tb = el('tbody');
+    if (!rows.length) tb.append(el('tr', {}, [el('td', { colspan: '7', cls: 'muted', text: 'No pens match this button in this place.' })]));
+    rows.forEach(function (v) {
+      var groups = v.groups || '—', head = v.head, notes = v.notes || '';
+      var mine = ship && ship.byPen[v.pen];
+      if (mine) {
+        groups = R.groupsDisplay(R.groupsText(mine.groups)); head = mine.head;
+        notes = mine.head < v.head ? 'Pen holds ' + fmt(v.head) + ' head in all; only these groups ship.' : '';
+      }
+      tb.append(el('tr', { cls: !ship && (tags(v).indexOf('check') >= 0 || tags(v).indexOf('feedcheck') >= 0) ? 'chk' : '' }, [
+        el('td', { cls: 'pen', text: v.pen }), el('td', { text: v.type }), el('td', { text: groups }), el('td', { cls: 'num', text: fmt(head) }),
+        el('td', { text: v.ration || '—' }), el('td', { text: v.bunk || '' }), el('td', { cls: 'notes', text: notes })]));
+    });
+    t.append(tb);
+  }
+
+  function render() {
+    var d = S.data;
+    renderHeader(d); renderBunk(); renderAnswers(); renderShip(d); renderTabs(); renderRations(); renderChips(); renderGrid(); renderList();
+  }
+
+  function load(code, quiet) {
+    if (!quiet) $('loginmsg').textContent = 'Opening…';
+    server('getData', [code], function (d) {
+      if (!d.ok) { $('loginmsg').textContent = d.error === 'locked' ? 'Too many wrong codes. Try again in 10 minutes.' : 'That code didn’t work. Check it and try again.'; try { localStorage.removeItem('cowcode'); } catch (e) {} $('login').hidden = false; $('app').style.display = 'none'; return; }
+      S.code = code; S.data = d; S.loadedAt = Date.now();
+      try { localStorage.setItem('cowcode', code); } catch (e) {}
+      $('login').hidden = true; $('app').style.display = 'contents';
+      build(d); render();
+    }, function (e) { $('loginmsg').textContent = 'Couldn’t reach the sheet: ' + (e && e.message ? e.message : e); $('asof').textContent = 'Couldn’t load.'; });
+  }
+
+  $('go').addEventListener('click', function () { load($('code').value); });
+  $('code').addEventListener('keydown', function (e) { if (e.key === 'Enter') load(this.value); });
+  $('showall').addEventListener('click', function () { S.button = 'all'; render(); });
+  $('reload').addEventListener('click', function () { if (S.code) load(S.code, true); });
+  // Phones bring a tab back without reloading it: refresh when shown again after 10+ minutes,
+  // and re-check the "as of" warning every 5 minutes while open.
+  document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState === 'visible' && S.code && Date.now() - (S.loadedAt || 0) > 10 * 60000) load(S.code, true);
+  });
+  setInterval(function () { if (S.data) renderHeader(S.data); }, 5 * 60000);
+  try { var saved = localStorage.getItem('cowcode'); if (saved) load(saved); else $('asof').textContent = ''; } catch (e) { $('asof').textContent = ''; }
+})();
+</script>
+</body>
+</html>

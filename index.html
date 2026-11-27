@@ -225,6 +225,9 @@
     }
     if (['finishing', 'unsorted', 'bulls', 'hospital', 'notcows', 'nolabel', 'empty', 'corriente', 'shipped'].indexOf(category) >= 0) b.push(category);
     if (category === 'unsorted' || category === 'needpregonly') b.push('needpreg', 'noage-needpreg', 'grid');
+    // Trace 11/26/26: cow buttons are "Opens need repregged" (labeled open AND need preg), "Untouched need pregged"
+    // (lot-number-only or plain NEED PREG: never pregged) and "Finishers" (the finishing category).
+    if (k.stage === 'needpreg' || category === 'needpregonly' || category === 'unsorted') b.push(/\bO\b|OPEN/.test(type) ? 'repreg' : 'untouched');
     if (cows && p.ration) b.push('ration-' + slug(p.ration));
     if (p.pen === 'MIA' || String(p.pen).indexOf('TEMP FOR MOVES') === 0) b.push('figureout');
     // Trace 11/19: empty pens available for new cattle (not hospital, "runs with", TEMP or shipped)
@@ -456,7 +459,8 @@
     ['Bred cows', [['pink-fall', 'Pink F', 'cows', 0, 'pink'], ['pink-winter', 'Pink W', 'cows', 0, 'pink'], ['pink-spring', 'Pink SP', 'cows', 0, 'pink'], ['pink-mixedstage', 'Pink, mixed stage', 'cows', 0, 'pink'],
       ['white-fall', 'White F', 'cows', 0, 'white'], ['white-winter', 'White W', 'cows', 0, 'white'], ['white-spring', 'White SP', 'cows', 0, 'white'],
       ['mixed-fall', 'Mixed F', 'cows', 0, 'mixed'], ['mixed-winter', 'Mixed W', 'cows', 0, 'mixed'], ['mixed-spring', 'Mixed SP', 'cows', 0, 'mixed'], ['mixed-mixedstage', 'Mixed, mixed stage', 'cows', 0, 'mixed']]],
-    ['Other cows', [['mixed', 'All mixed age', 'cows', 0, 'mixed'], ['opens', 'Opens', 'cows'], ['finishing', 'Finishing cows', 'cows'], ['unsorted', 'New, not pregged or sorted', 'cows'], ['nolabel', 'No label yet', 'cows']]],
+    // Trace 11/26/26: no "Opens" button; the three cow buckets are repreg / untouched / finishers.
+    ['Other cows', [['repreg', 'Opens need repregged', 'cows'], ['untouched', 'Untouched need pregged', 'cows'], ['finishing', 'Finishers', 'cows'], ['mixed', 'All mixed age', 'cows', 0, 'mixed'], ['nolabel', 'No label yet', 'cows']]],
     ['Beef on dairy', [['bod-black', 'Black BOD', 'head'], ['bod-char', 'Char BOD', 'head'], ['bod', 'All BOD', 'head']]],
     ['Finishers (steers and heifers)', [['fin-hol', 'Holstein', 'head'], ['fin-mex', 'Mexican', 'head'], ['fin-other', 'Other finishers', 'head'], ['fin', 'All finishers', 'head']]],
     ['Growers', [['grow-reg', 'Growers', 'head'], ['grow-sort', 'Sort growers', 'head'], ['grow', 'All growers', 'head']]],

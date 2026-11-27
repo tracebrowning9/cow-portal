@@ -96,7 +96,7 @@
       <p class="muted small">Cow buttons count beef cows; Corriente cows only count under Corriente. Beef on dairy, finishers, growers, hospital and bull pens count every head. Check buttons count pens.</p></section>
 
     <div class="two">
-      <section class="card"><h2>Cows by age and stage</h2><p class="muted small">Tap a number to list those pens.</p><div class="scroll"><table id="grid"></table></div></section>
+      <section class="card"><h2>Bred cows by age and stage</h2><p class="muted small">Tap a number to list those pens.</p><div class="scroll"><table id="grid"></table></div></section>
       <section class="card"><h2>Cows by ration</h2><p class="muted small">Beef cows, first drop. Tap a ration to list those pens.</p><div class="scroll"><table id="rations"></table></div></section>
     </div>
 
@@ -222,6 +222,8 @@
       b.push(k.age);
       if (k.stage) b.push(k.stage, k.age + '-' + k.stage);
       b.push('agestage', 'grid');
+      // Trace 11/26/26: the age table is bred cows only (no opens / need preg columns, so nothing repeats).
+      if (category === 'agestage' && ['fall', 'winter', 'spring', 'mixedstage'].indexOf(k.stage) >= 0) b.push('bred', k.age + '-bred');
     }
     if (['finishing', 'unsorted', 'bulls', 'hospital', 'notcows', 'nolabel', 'empty', 'corriente', 'shipped'].indexOf(category) >= 0) b.push(category);
     if (category === 'unsorted' || category === 'needpregonly') b.push('needpreg', 'noage-needpreg', 'grid');
@@ -414,6 +416,8 @@
 
   /** Which list shows after a tap: tapping the button that is already open closes it (back to all pens). Trace 11/20/26. */
   function nextButton(current, tapped) { return tapped === current ? 'all' : tapped; }
+  /** Trace 11/26/26: hide a button whose count is 0, except the one that's open (so it can be tapped closed). */
+  function showButton(count, key, open) { return Number(count) > 0 || key === open; }
 
   function isStale(lastGoodIso, now) {
     var last = new Date(lastGoodIso);
@@ -430,7 +434,7 @@
   root.cowRules = {
     classify: classify, parseGroups: parseGroups, groupsText: groupsText, groupsDisplay: groupsDisplay,
     penView: penView, checks: checks, needsAnswer: needsAnswer, suggestLabel: suggestLabel,
-    feedChecks: feedChecks, shipBy: shipBy, shipStart: shipStart, shipText: shipText, dateText: dateText, shipButton: shipButton, groupShipments: groupShipments, totalLoads: totalLoads, isStale: isStale, nextButton: nextButton, readerFlags: readerFlags, bunkFlag: bunkFlag, groupShipment: groupShipment,
+    feedChecks: feedChecks, shipBy: shipBy, shipStart: shipStart, shipText: shipText, dateText: dateText, shipButton: shipButton, groupShipments: groupShipments, totalLoads: totalLoads, isStale: isStale, nextButton: nextButton, showButton: showButton, readerFlags: readerFlags, bunkFlag: bunkFlag, groupShipment: groupShipment,
   };
 })(typeof window !== 'undefined' ? window : this);
 
@@ -460,13 +464,13 @@
       ['white-fall', 'White F', 'cows', 0, 'white'], ['white-winter', 'White W', 'cows', 0, 'white'], ['white-spring', 'White SP', 'cows', 0, 'white'],
       ['mixed-fall', 'Mixed F', 'cows', 0, 'mixed'], ['mixed-winter', 'Mixed W', 'cows', 0, 'mixed'], ['mixed-spring', 'Mixed SP', 'cows', 0, 'mixed'], ['mixed-mixedstage', 'Mixed, mixed stage', 'cows', 0, 'mixed']]],
     // Trace 11/26/26: no "Opens" button; the three cow buckets are repreg / untouched / finishers.
-    ['Other cows', [['repreg', 'Opens need repregged', 'cows'], ['untouched', 'Untouched need pregged', 'cows'], ['finishing', 'Finishers', 'cows'], ['mixed', 'All mixed age', 'cows', 0, 'mixed'], ['nolabel', 'No label yet', 'cows']]],
+    ['Other cows', [['repreg', 'Opens need repregged', 'cows'], ['untouched', 'Untouched need pregged', 'cows'], ['finishing', 'Finishers', 'cows'], ['nolabel', 'No label yet', 'cows']]],
     ['Beef on dairy', [['bod-black', 'Black BOD', 'head'], ['bod-char', 'Char BOD', 'head'], ['bod', 'All BOD', 'head']]],
     ['Finishers (steers and heifers)', [['fin-hol', 'Holstein', 'head'], ['fin-mex', 'Mexican', 'head'], ['fin-other', 'Other finishers', 'head'], ['fin', 'All finishers', 'head']]],
     ['Growers', [['grow-reg', 'Growers', 'head'], ['grow-sort', 'Sort growers', 'head'], ['grow', 'All growers', 'head']]],
     ['Everything else', [['all', 'All pens', 'head'], ['corriente', 'Corriente cows', 'corriente'], ['bulls', 'Bull pens', 'head'], ['hospital', 'Hospital', 'head'], ['notcows', 'Steers and heifers', 'head'], ['shipped', 'Shipped, price pending', 'head']]],
   ];
-  var NAMES = { all: 'All pens', needpreg: 'Need preg (pink, then white, then mixed, then 576, then 584)', check: 'Pens to check', figureout: 'To figure out: MIA and TEMP', feedcheck: 'Feed calls to check', bunkflag: 'Bunk reader flags', agestage: 'All cows with an age and stage', grid: 'All cows in the age and stage table', 'noage-needpreg': 'Need preg, no age yet', fall: 'All fall calvers', winter: 'All winter calvers', spring: 'All spring calvers' };
+  var NAMES = { all: 'All pens', needpreg: 'Need preg (pink, then white, then mixed, then 576, then 584)', check: 'Pens to check', figureout: 'To figure out: MIA and TEMP', feedcheck: 'Feed calls to check', bunkflag: 'Bunk reader flags', agestage: 'All cows with an age and stage', grid: 'All cows in the age and stage table', 'noage-needpreg': 'Need preg, no age yet', fall: 'All fall calvers', winter: 'All winter calvers', spring: 'All spring calvers', mixedstage: 'All bred cows, stages mixed', bred: 'All bred cows', 'pink-bred': 'Pink bred cows', 'white-bred': 'White bred cows', 'mixed-bred': 'Mixed-age bred cows' };
   ROWS.forEach(function (r) { r[1].forEach(function (c) { if (!NAMES[c[0]]) NAMES[c[0]] = c[1]; }); });
 
   function $(id) { return document.getElementById(id); }
@@ -609,31 +613,34 @@
       r[1].forEach(function (c) {
         var tot = total(c[0]);
         var n = c[2] === 'pens' ? tot.listed : tot[c[2]];
+        if (!R.showButton(n, c[0], S.button)) return;
         var kids = []; if (c[4]) kids.push(el('span', { cls: 'dot ' + c[4] }));
         kids.push(c[1] + ' ', el('span', { cls: 'n', text: fmt(n) }));
         var b = el('button', { cls: 'chip' + (c[3] ? ' w' : ''), type: 'button', 'aria-pressed': String(S.button === c[0]) }, kids);
         b.addEventListener('click', function () { pick(c[0]); });
         chips.append(b);
       });
-      rows.append(el('div', {}, [el('h3', { text: r[0] }), chips]));
+      if (chips.childNodes.length) rows.append(el('div', {}, [el('h3', { text: r[0] }), chips]));
     });
   }
 
   function cellBtn(key, field) {
+    var n = total(key)[field || 'cows'];
+    if (!R.showButton(n, key, S.button)) return el('td', { cls: 'num muted', text: '–' });
     var b = el('button', { cls: 'cell', type: 'button', 'aria-pressed': String(S.button === key), text: fmt(total(key)[field || 'cows']) });
     b.addEventListener('click', function () { pick(key); });
     return el('td', { cls: 'num' }, [b]);
   }
   function renderGrid() {
     var g = clear($('grid'));
-    var stages = [['fall', 'Fall'], ['winter', 'Winter'], ['spring', 'Spring'], ['opens', 'Open'], ['needpreg', 'Need preg']];
+    // Trace 11/26/26: bred cows only, so no cow shows here and under Finishers / need preg too.
+    var stages = [['fall', 'Fall'], ['winter', 'Winter'], ['spring', 'Spring'], ['mixedstage', 'Mixed stage']];
     g.append(el('thead', {}, [el('tr', {}, [el('th', {})].concat(stages.map(function (s) { return el('th', { cls: 'num', text: s[1] }); })).concat([el('th', { cls: 'num', text: 'Total' })]))]));
     var tb = el('tbody');
     [['pink', 'Pink', 'short solid, younger'], ['white', 'White', 'broke mouth'], ['mixed', 'Mixed', 'pink and white together']].forEach(function (a) {
-      tb.append(el('tr', {}, [el('th', {}, [el('span', { cls: 'dot ' + a[0] }), ' ' + a[1], el('div', { cls: 'muted small', text: a[2] })])].concat(stages.map(function (s) { return cellBtn(a[0] + '-' + s[0]); })).concat([cellBtn(a[0])])));
+      tb.append(el('tr', {}, [el('th', {}, [el('span', { cls: 'dot ' + a[0] }), ' ' + a[1], el('div', { cls: 'muted small', text: a[2] })])].concat(stages.map(function (s) { return cellBtn(a[0] + '-' + s[0]); })).concat([cellBtn(a[0] + '-bred')])));
     });
-    tb.append(el('tr', {}, [el('th', {}, ['No age yet', el('div', { cls: 'muted small', text: '576, 584 or NEED PREG only' })]), el('td', { cls: 'num muted', text: '–' }), el('td', { cls: 'num muted', text: '–' }), el('td', { cls: 'num muted', text: '–' }), el('td', { cls: 'num muted', text: '–' }), cellBtn('noage-needpreg'), cellBtn('noage-needpreg')]));
-    tb.append(el('tr', {}, [el('th', { text: 'Total' })].concat(stages.map(function (s) { return cellBtn(s[0]); })).concat([cellBtn('grid')])));
+    tb.append(el('tr', {}, [el('th', { text: 'Total' })].concat(stages.map(function (s) { return cellBtn(s[0]); })).concat([cellBtn('bred')])));
     g.append(tb);
   }
 

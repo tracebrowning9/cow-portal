@@ -370,6 +370,11 @@
     return out.sort(function (a, b) { return String(a.start).localeCompare(String(b.start)); });
   }
   function totalLoads(rows) { return rows.reduce(function (a, r) { return a + (Number(r.loads) || 0); }, 0); }
+  /** TO SHIP rows still to show: a row with shipped = yes has gone out and is hidden here, but stays on the
+   *  sheet so the positions sheet keeps a consigned load counted until its sale (Trace 12/7/26). */
+  function notShipped(rows) {
+    return (rows || []).filter(function (r) { return String((r && r.shipped) || '').trim().toLowerCase() !== 'yes'; });
+  }
 
   /** The button that lists the pens for a TO SHIP "what" (e.g. PINK W -> pink-winter). */
   function shipButton(what) {
@@ -434,7 +439,7 @@
   root.cowRules = {
     classify: classify, parseGroups: parseGroups, groupsText: groupsText, groupsDisplay: groupsDisplay,
     penView: penView, checks: checks, needsAnswer: needsAnswer, suggestLabel: suggestLabel,
-    feedChecks: feedChecks, shipBy: shipBy, shipStart: shipStart, shipText: shipText, dateText: dateText, shipButton: shipButton, groupShipments: groupShipments, totalLoads: totalLoads, isStale: isStale, nextButton: nextButton, showButton: showButton, readerFlags: readerFlags, bunkFlag: bunkFlag, groupShipment: groupShipment,
+    feedChecks: feedChecks, shipBy: shipBy, shipStart: shipStart, shipText: shipText, dateText: dateText, shipButton: shipButton, groupShipments: groupShipments, totalLoads: totalLoads, notShipped: notShipped, isStale: isStale, nextButton: nextButton, showButton: showButton, readerFlags: readerFlags, bunkFlag: bunkFlag, groupShipment: groupShipment,
   };
 })(typeof window !== 'undefined' ? window : this);
 
@@ -699,6 +704,7 @@
     if (!quiet) $('loginmsg').textContent = 'Opening…';
     server('getData', [code], function (d) {
       if (!d.ok) { $('loginmsg').textContent = d.error === 'locked' ? 'Too many wrong codes. Try again in 10 minutes.' : 'That code didn’t work. Check it and try again.'; try { localStorage.removeItem('cowcode'); } catch (e) {} $('login').hidden = false; $('app').style.display = 'none'; return; }
+      d = Object.assign({}, d, { ship: R.notShipped(d.ship) }); // shipped = yes rows stay on the sheet for positions
       S.code = code; S.data = d; S.loadedAt = Date.now();
       try { localStorage.setItem('cowcode', code); } catch (e) {}
       $('login').hidden = true; $('app').style.display = 'contents';

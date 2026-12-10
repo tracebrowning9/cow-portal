@@ -107,7 +107,7 @@
     </section>
 
     <details class="card"><summary><b>What the labels mean</b></summary>
-      <dl class="key"><dt>PINK</dt><dd>Short solid mouth, younger</dd><dt>WHITE</dt><dd>Broke mouth</dd><dt>F / W / SP</dt><dd>Fall / winter / spring calving</dd><dt>O</dt><dd>Open</dd><dt>BOD</dt><dd>Beef on dairy</dd><dt>576, 584 C…</dt><dd>New cows, not pregged or sorted (Performance Beef group IDs)</dd></dl>
+      <dl class="key"><dt>PINK</dt><dd>Short solid mouth, younger</dd><dt>WHITE</dt><dd>Broke mouth</dd><dt>F / W / SP / SU</dt><dd>Fall / winter / spring / summer calving</dd><dt>O</dt><dd>Open</dd><dt>BOD</dt><dd>Beef on dairy</dd><dt>576, 584 C…</dt><dd>New cows, not pregged or sorted (Performance Beef group IDs)</dd></dl>
     </details>
   </div>
 </div>
@@ -144,6 +144,7 @@
     else if (/ F$/.test(t)) stage = 'fall';
     else if (/ W$/.test(t)) stage = 'winter';
     else if (/ SP$/.test(t)) stage = 'spring';
+    else if (/ SU$/.test(t)) stage = 'summer'; // Trace 12/9/26: SU = summer calving (423, 424)
     return { age: age, stage: stage };
   }
 
@@ -223,7 +224,7 @@
       if (k.stage) b.push(k.stage, k.age + '-' + k.stage);
       b.push('agestage', 'grid');
       // Trace 11/26/26: the age table is bred cows only (no opens / need preg columns, so nothing repeats).
-      if (category === 'agestage' && ['fall', 'winter', 'spring', 'mixedstage'].indexOf(k.stage) >= 0) b.push('bred', k.age + '-bred');
+      if (category === 'agestage' && ['fall', 'winter', 'spring', 'summer', 'mixedstage'].indexOf(k.stage) >= 0) b.push('bred', k.age + '-bred');
     }
     if (['finishing', 'unsorted', 'bulls', 'hospital', 'notcows', 'nolabel', 'empty', 'corriente', 'shipped'].indexOf(category) >= 0) b.push(category);
     if (category === 'unsorted' || category === 'needpregonly') b.push('needpreg', 'noage-needpreg', 'grid');
@@ -465,9 +466,9 @@
   var PLACES = [['yards', 'Both yards'], ['main', 'Main yard'], ['south', 'South yard'], ['ranches', 'Ranches'], ['all', 'Everything']];
   var ROWS = [
     ['To do', [['needpreg', 'Need preg', 'cows'], ['check', 'Pens to check', 'pens', 1], ['figureout', 'To figure out (MIA, TEMP)', 'head', 1], ['open', 'Empty pens (open for new cattle)', 'pens']]],
-    ['Bred cows', [['pink-fall', 'Pink F', 'cows', 0, 'pink'], ['pink-winter', 'Pink W', 'cows', 0, 'pink'], ['pink-spring', 'Pink SP', 'cows', 0, 'pink'], ['pink-mixedstage', 'Pink, mixed stage', 'cows', 0, 'pink'],
-      ['white-fall', 'White F', 'cows', 0, 'white'], ['white-winter', 'White W', 'cows', 0, 'white'], ['white-spring', 'White SP', 'cows', 0, 'white'],
-      ['mixed-fall', 'Mixed F', 'cows', 0, 'mixed'], ['mixed-winter', 'Mixed W', 'cows', 0, 'mixed'], ['mixed-spring', 'Mixed SP', 'cows', 0, 'mixed'], ['mixed-mixedstage', 'Mixed, mixed stage', 'cows', 0, 'mixed']]],
+    ['Bred cows', [['pink-fall', 'Pink F', 'cows', 0, 'pink'], ['pink-winter', 'Pink W', 'cows', 0, 'pink'], ['pink-spring', 'Pink SP', 'cows', 0, 'pink'], ['pink-summer', 'Pink SU', 'cows', 0, 'pink'], ['pink-mixedstage', 'Pink, mixed stage', 'cows', 0, 'pink'],
+      ['white-fall', 'White F', 'cows', 0, 'white'], ['white-winter', 'White W', 'cows', 0, 'white'], ['white-spring', 'White SP', 'cows', 0, 'white'], ['white-summer', 'White SU', 'cows', 0, 'white'],
+      ['mixed-fall', 'Mixed F', 'cows', 0, 'mixed'], ['mixed-winter', 'Mixed W', 'cows', 0, 'mixed'], ['mixed-spring', 'Mixed SP', 'cows', 0, 'mixed'], ['mixed-summer', 'Mixed SU', 'cows', 0, 'mixed'], ['mixed-mixedstage', 'Mixed, mixed stage', 'cows', 0, 'mixed']]],
     // Trace 11/26/26: no "Opens" button; the three cow buckets are repreg / untouched / finishers.
     ['Other cows', [['repreg', 'Opens need repregged', 'cows'], ['untouched', 'Untouched need pregged', 'cows'], ['finishing', 'Finisher cows', 'cows'], ['nolabel', 'No label yet', 'cows']]],
     ['Beef on dairy', [['bod-black', 'Black BOD', 'head'], ['bod-char', 'Char BOD', 'head'], ['bod', 'All BOD', 'head']]],
@@ -475,7 +476,7 @@
     ['Growers', [['grow-reg', 'Growers', 'head'], ['grow-sort', 'Sort growers', 'head'], ['grow', 'All growers', 'head']]],
     ['Everything else', [['all', 'All pens', 'head'], ['corriente', 'Corriente cows', 'corriente'], ['bulls', 'Bull pens', 'head'], ['hospital', 'Hospital', 'head'], ['notcows', 'Steers and heifers', 'head'], ['shipped', 'Shipped, price pending', 'head']]],
   ];
-  var NAMES = { all: 'All pens', needpreg: 'Need preg (pink, then white, then mixed, then 576, then 584)', check: 'Pens to check', figureout: 'To figure out: MIA and TEMP', feedcheck: 'Feed calls to check', bunkflag: 'Bunk reader flags', agestage: 'All cows with an age and stage', grid: 'All cows in the age and stage table', 'noage-needpreg': 'Need preg, no age yet', fall: 'All fall calvers', winter: 'All winter calvers', spring: 'All spring calvers', mixedstage: 'All bred cows, stages mixed', bred: 'All bred cows', 'pink-bred': 'Pink bred cows', 'white-bred': 'White bred cows', 'mixed-bred': 'Mixed-age bred cows' };
+  var NAMES = { all: 'All pens', needpreg: 'Need preg (pink, then white, then mixed, then 576, then 584)', check: 'Pens to check', figureout: 'To figure out: MIA and TEMP', feedcheck: 'Feed calls to check', bunkflag: 'Bunk reader flags', agestage: 'All cows with an age and stage', grid: 'All cows in the age and stage table', 'noage-needpreg': 'Need preg, no age yet', fall: 'All fall calvers', winter: 'All winter calvers', spring: 'All spring calvers', summer: 'All summer calvers', mixedstage: 'All bred cows, stages mixed', bred: 'All bred cows', 'pink-bred': 'Pink bred cows', 'white-bred': 'White bred cows', 'mixed-bred': 'Mixed-age bred cows' };
   ROWS.forEach(function (r) { r[1].forEach(function (c) { if (!NAMES[c[0]]) NAMES[c[0]] = c[1]; }); });
 
   function $(id) { return document.getElementById(id); }
@@ -639,7 +640,7 @@
   function renderGrid() {
     var g = clear($('grid'));
     // Trace 11/26/26: bred cows only, so no cow shows here and under Finishers / need preg too.
-    var stages = [['fall', 'Fall'], ['winter', 'Winter'], ['spring', 'Spring'], ['mixedstage', 'Mixed stage']];
+    var stages = [['fall', 'Fall'], ['winter', 'Winter'], ['spring', 'Spring'], ['summer', 'Summer'], ['mixedstage', 'Mixed stage']];
     g.append(el('thead', {}, [el('tr', {}, [el('th', {})].concat(stages.map(function (s) { return el('th', { cls: 'num', text: s[1] }); })).concat([el('th', { cls: 'num', text: 'Total' })]))]));
     var tb = el('tbody');
     [['pink', 'Pink', 'short solid, younger'], ['white', 'White', 'broke mouth'], ['mixed', 'Mixed', 'pink and white together']].forEach(function (a) {
